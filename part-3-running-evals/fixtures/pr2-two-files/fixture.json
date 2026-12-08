@@ -5,7 +5,8 @@
   "repoDir": "repo",
   "diffFile": "pr.diff",
   "mustRead": [
-    "src/lib/order-sort.ts"
+    "src/routes/orders.ts",
+    "src/lib/db.ts"
   ],
   "expected": []
 }

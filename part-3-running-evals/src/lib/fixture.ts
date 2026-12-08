@@ -27,6 +27,11 @@ export interface Fixture {
 
 // ── Implementation ──────────────────────────────────────────────────────────
 
+/** Models write paths as ./src/x.ts or b/src/x.ts as often as src/x.ts. */
+export function cleanPath(path: string): string {
+  return path.replace(/^(\.\/|a\/|b\/|\/)/, '');
+}
+
 /**
  * Reads `<dir>/fixture.json`. If your fixtures from part 2 use another shape,
  * this function is the only place that needs to change.

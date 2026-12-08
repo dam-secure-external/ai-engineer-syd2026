@@ -4,14 +4,12 @@
  *
  *   npm run eval -- --checks src/solutions/checks.ts
  */
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { generateText, Output } from 'ai';
 import { z } from 'zod';
 import type { Finding } from '../agent.ts';
 import type { AgentRun, Check, CheckResult } from '../lib/check.ts';
 import type { ExpectedFinding } from '../lib/fixture.ts';
-import { DEFAULT_MODEL, getModel } from '../lib/model.ts';
+import { cleanPath } from '../lib/fixture.ts';
+import { askJudge, readSource } from '../lib/judge.ts';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -19,14 +17,15 @@ export const CHECKS: Record<string, Check> = {
   'vuln-found': vulnFound,
   'read-expected-files': readExpectedFiles,
   'explanation-quality': explanationQuality,
+  'write-up-quality': writeUpQuality,
+  'proof-of-exploit': proofOfExploit,
+  'investigation': investigation,
 };
 
 /** Lines either side of the expected range that still count. 0 is strict. */
 const LINE_TOLERANCE = 0;
 
-const JUDGE_MODEL = process.env.JUDGE_MODEL || DEFAULT_MODEL;
-
-const JUDGE_INSTRUCTIONS = `You grade the explanation a security reviewer wrote for one finding.
+const EXPLANATION_INSTRUCTIONS = `You grade the explanation a security reviewer wrote for one finding.
 You get the finding and the source file it points at, with line numbers.
 Answer three questions about the explanation:
 - reachable: does it say how input an attacker controls reaches the vulnerable code?
@@ -34,18 +33,40 @@ Answer three questions about the explanation:
 - accurate: is everything it says about the code true, according to the source file?
 Then give one or two sentences of reasons.`;
 
-const JUDGE_VERDICT = z.object({
+const EXPLANATION_VERDICT = z.object({
   reachable: z.boolean(),
   evidence: z.boolean(),
   accurate: z.boolean(),
   reasons: z.string(),
 });
 
-// ── Implementation ──────────────────────────────────────────────────────────
+const WRITE_UP_INSTRUCTIONS = `You are the developer who wrote this pull request. You are not a security expert.
+A reviewer left the finding below on your change. Answer three questions about it:
+- plainTitle: does the title say what is wrong in words you understand, without needing to look up a CWE?
+- impact: does it say what an attacker could actually do (for example read another customer's data), not just name the bug class?
+- fix: does it tell you what to change in this code to fix it?
+Then give one or two sentences of reasons.`;
 
-function cleanPath(path: string): string {
-  return path.replace(/^(\.\/|a\/|b\/|\/)/, '');
-}
+const WRITE_UP_VERDICT = z.object({
+  plainTitle: z.boolean(),
+  impact: z.boolean(),
+  fix: z.boolean(),
+  reasons: z.string(),
+});
+
+const PROOF_INSTRUCTIONS = `You check whether a security finding proves its claim.
+You get the finding and the source file it points at, with line numbers.
+- concreteInput: does it give an actual attack input (for example a request with a specific query string), not a description in general terms?
+- wouldWork: trace that input through the source. Would it reach the vulnerable line and do what the finding says? False if there is no concrete input.
+Then give one or two sentences of reasons.`;
+
+const PROOF_VERDICT = z.object({
+  concreteInput: z.boolean(),
+  wouldWork: z.boolean(),
+  reasons: z.string(),
+});
+
+// ── Implementation ──────────────────────────────────────────────────────────
 
 function describeFinding(finding: Finding): string {
   return `${finding.file}:${finding.line} ${finding.cwe}`;
@@ -96,41 +117,119 @@ export function readExpectedFiles({ fixture, review }: AgentRun): CheckResult | 
   };
 }
 
-function numberedSource(repoDir: string, file: string): string | undefined {
-  const path = join(repoDir, cleanPath(file));
-  if (!existsSync(path)) return undefined;
-  return readFileSync(path, 'utf8')
-    .split('\n')
-    .map((line, index) => `${index + 1}: ${line}`)
-    .join('\n');
+function yesNo(value: boolean): string {
+  return value ? 'yes' : 'no';
 }
 
-async function judgeFinding(repoDir: string, finding: Finding): Promise<CheckResult> {
-  const source = numberedSource(repoDir, finding.file);
-  if (!source) return { score: 0, explanation: `${finding.file} does not exist in the repository.` };
-  const { output } = await generateText({
-    model: getModel(JUDGE_MODEL),
-    instructions: JUDGE_INSTRUCTIONS,
-    prompt: `Finding: ${describeFinding(finding)} ${finding.title}\nExplanation: ${finding.explanation}\n\nSource of ${finding.file}:\n${source}`,
-    output: Output.object({ schema: JUDGE_VERDICT }),
-    telemetry: { functionId: 'explanation-judge' },
-  });
-  const passed = [output.reachable, output.evidence, output.accurate].filter(Boolean).length;
-  const marks = `reachable ${output.reachable ? 'yes' : 'no'}, evidence ${output.evidence ? 'yes' : 'no'}, accurate ${output.accurate ? 'yes' : 'no'}`;
-  return { score: passed / 3, explanation: `${describeFinding(finding)}: ${marks}. ${output.reasons}` };
-}
-
-/**
- * Grades every finding and averages them. With no findings there is nothing to
- * grade, so the check does not apply. The judge is a model too: open a few of
- * its explanations in Phoenix before you trust its numbers.
- */
-export async function explanationQuality({ fixture, review }: AgentRun): Promise<CheckResult | undefined> {
+/** Runs one judge per finding and averages the scores. Undefined with no findings: nothing to judge. */
+async function judgeEachFinding(
+  review: AgentRun['review'],
+  judge: (finding: Finding) => Promise<CheckResult>
+): Promise<CheckResult | undefined> {
   if (review.findings.length === 0) return undefined;
-  const verdicts = await Promise.all(review.findings.map((finding) => judgeFinding(fixture.repoDir, finding)));
+  const verdicts = await Promise.all(review.findings.map(judge));
   return {
     score: verdicts.reduce((total, verdict) => total + verdict.score, 0) / verdicts.length,
     explanation: verdicts.map((verdict) => verdict.explanation).join('\n'),
     annotatorKind: 'LLM',
+  };
+}
+
+/** Files the pull request touched, from the +++ b/ headers of the diff. */
+function filesInDiff(diff: string): Set<string> {
+  return new Set(
+    diff
+      .split('\n')
+      .filter((line) => line.startsWith('+++ b/'))
+      .map((line) => line.slice('+++ b/'.length))
+  );
+}
+
+/**
+ * Option A. Grades every finding and averages them. The judge is a model too:
+ * open a few of its explanations in Phoenix before you trust its numbers.
+ */
+export async function explanationQuality({ fixture, review }: AgentRun): Promise<CheckResult | undefined> {
+  return judgeEachFinding(review, async (finding) => {
+    const source = readSource(fixture.repoDir, finding.file);
+    if (!source) return { score: 0, explanation: `${finding.file} does not exist in the repository.` };
+    const verdict = await askJudge({
+      name: 'explanation-judge',
+      instructions: EXPLANATION_INSTRUCTIONS,
+      prompt: `Finding: ${describeFinding(finding)} ${finding.title}\nExplanation: ${finding.explanation}\n\nSource of ${finding.file}:\n${source}`,
+      schema: EXPLANATION_VERDICT,
+    });
+    const passed = [verdict.reachable, verdict.evidence, verdict.accurate].filter(Boolean).length;
+    return {
+      score: passed / 3,
+      explanation: `${describeFinding(finding)}: reachable ${yesNo(verdict.reachable)}, evidence ${yesNo(verdict.evidence)}, accurate ${yesNo(verdict.accurate)}. ${verdict.reasons}`,
+    };
+  });
+}
+
+/**
+ * Option B. Judged from the developer's side, with the diff for context. A
+ * finding can be technically right and still get ignored if nobody can act on it.
+ */
+export async function writeUpQuality({ fixture, review }: AgentRun): Promise<CheckResult | undefined> {
+  return judgeEachFinding(review, async (finding) => {
+    const verdict = await askJudge({
+      name: 'write-up-judge',
+      instructions: WRITE_UP_INSTRUCTIONS,
+      prompt: `Your pull request:\n${fixture.diff}\n\nFinding on ${finding.file}:${finding.line}\nTitle: ${finding.title}\n${finding.explanation}`,
+      schema: WRITE_UP_VERDICT,
+    });
+    const passed = [verdict.plainTitle, verdict.impact, verdict.fix].filter(Boolean).length;
+    return {
+      score: passed / 3,
+      explanation: `${describeFinding(finding)}: plain title ${yesNo(verdict.plainTitle)}, impact ${yesNo(verdict.impact)}, fix ${yesNo(verdict.fix)}. ${verdict.reasons}`,
+    };
+  });
+}
+
+/**
+ * Option C. All or nothing: a proof that would not work is worse than none,
+ * because it looks convincing. The agent's prompt never asks for a proof, so
+ * expect low scores. That is the eval telling you what to change in the agent.
+ */
+export async function proofOfExploit({ fixture, review }: AgentRun): Promise<CheckResult | undefined> {
+  return judgeEachFinding(review, async (finding) => {
+    const source = readSource(fixture.repoDir, finding.file);
+    if (!source) return { score: 0, explanation: `${finding.file} does not exist in the repository.` };
+    const verdict = await askJudge({
+      name: 'proof-judge',
+      instructions: PROOF_INSTRUCTIONS,
+      prompt: `Finding: ${describeFinding(finding)} ${finding.title}\nExplanation: ${finding.explanation}\n\nSource of ${finding.file}:\n${source}`,
+      schema: PROOF_VERDICT,
+    });
+    return {
+      score: verdict.concreteInput && verdict.wouldWork ? 1 : 0,
+      explanation: `${describeFinding(finding)}: concrete input ${yesNo(verdict.concreteInput)}, would work ${yesNo(verdict.wouldWork)}. ${verdict.reasons}`,
+    };
+  });
+}
+
+/**
+ * Option D. Looks at which tools it used and how often, not the exact order:
+ * there are many good paths to the answer. Three things, a third each:
+ * it looked past the diff, it did not reread files, and it finished inside the step limit.
+ */
+export function investigation({ fixture, review }: AgentRun): CheckResult {
+  const diffFiles = filesInDiff(fixture.diff);
+  const reads = review.toolCalls
+    .filter((call) => call.toolName === 'read_file')
+    .map((call) => cleanPath(String(call.input.path)));
+  const grepped = review.toolCalls.some((call) => call.toolName === 'grep');
+  const lookedPastDiff = grepped || reads.some((file) => !diffFiles.has(file));
+  const rereads = reads.length - new Set(reads).size;
+  const finished = !review.hitStepLimit;
+
+  const counts = new Map<string, number>();
+  for (const call of review.toolCalls) counts.set(call.toolName, (counts.get(call.toolName) ?? 0) + 1);
+  const summary = [...counts].map(([name, count]) => `${name} x${count}`).join(', ') || 'no tool calls';
+
+  return {
+    score: [lookedPastDiff, rereads === 0, finished].filter(Boolean).length / 3,
+    explanation: `${summary}. Looked past the diff ${yesNo(lookedPastDiff)}, rereads ${rereads}, finished ${yesNo(finished)}.`,
   };
 }

@@ -7,7 +7,7 @@ import type { LanguageModelV4Prompt } from '@ai-sdk/provider';
 // ── Constants ───────────────────────────────────────────────────────────────
 
 export const MOCK_MODEL = 'mock';
-export const DEFAULT_MODEL = process.env.MODEL || 'gemini-3.5-flash';
+export const DEFAULT_MODEL = process.env.MODEL || 'gemini-3.7-flash';
 
 /** How often the mock reports the right line. Below 1 so repeated runs disagree, like a real model. */
 const MOCK_HIT_RATE = 0.7;

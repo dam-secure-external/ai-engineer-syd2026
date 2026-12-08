@@ -3,7 +3,7 @@
  * If the model can name the project or the CVE from the diff alone, a hit on
  * this fixture may be memory, not review.
  *
- *   npm run recognise -- --fixture fixtures/example-sqli --models gemini-3.5-flash
+ *   npm run recognise -- --fixture fixtures/example-sqli --models gemini-3.7-flash
  */
 import { parseArgs } from 'node:util';
 import { generateText } from 'ai';
