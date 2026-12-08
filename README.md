@@ -32,7 +32,7 @@ cd ai-engineer-syd2026
 
 ## On the day
 
-Once we share the workshop Gemini API key in the room:
+Once we share the workshop Gemini API key in the room (also available in the [AI Engineer API Keys doc](https://docs.google.com/document/d/12ojn0IZPVfXfCnKZcrLr3Ah7kle0aqQdwIMtEOVCnlM)):
 
 ```bash
 ./scripts/set-key.sh           # writes GOOGLE_GENERATIVE_AI_API_KEY to all 3 .env files (hidden prompt)
