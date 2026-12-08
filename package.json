@@ -1,0 +1,20 @@
+{
+  "name": "aiengineersyd-dec2026-workshop",
+  "private": true,
+  "description": "AI Engineer Sydney 2026 workshop: Build and Evaluate a Security Agent",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "setup": "./scripts/setup.sh",
+    "preflight": "./scripts/preflight.sh",
+    "preflight:live": "./scripts/preflight.sh --live",
+    "set-key": "./scripts/set-key.sh",
+    "install:all": "npm --prefix part-1-find-or-remember ci && npm --prefix part-2-cve-fixtures ci && npm --prefix part-3-running-evals ci",
+    "prepare-fixtures": "./part-2-cve-fixtures/scripts/prepare-fixtures.sh",
+    "phoenix:pull": "docker compose -f part-3-running-evals/docker-compose.yml pull",
+    "phoenix:up": "docker compose -f part-3-running-evals/docker-compose.yml up -d --wait",
+    "phoenix:down": "docker compose -f part-3-running-evals/docker-compose.yml down",
+    "typecheck": "npm --prefix part-2-cve-fixtures run typecheck && npm --prefix part-3-running-evals run typecheck"
+  }
+}

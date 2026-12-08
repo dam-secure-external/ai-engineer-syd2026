@@ -1,0 +1,34 @@
+# Arize Phoenix as a local trace viewer: one container, no login, no keys.
+# Login is switched off, so the port is bound to this machine only.
+#
+#   docker compose up -d --wait     start (about 1.5 GB of image on first pull)
+#   open http://localhost:6006      the UI, and the address spans are sent to
+#   docker compose down             stop, keep the traces
+#   docker compose down -v          stop and delete the traces
+name: aie-phoenix
+
+services:
+  phoenix:
+    image: arizephoenix/phoenix:version-22.1.0
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${PHOENIX_PORT:-6006}:6006'
+    environment:
+      PHOENIX_WORKING_DIR: /mnt/data
+      PHOENIX_ENABLE_AUTH: 'false'
+    volumes:
+      - phoenix_data:/mnt/data
+    healthcheck:
+      # The image has no shell and no curl, so the check runs in its own Python.
+      test:
+        - CMD
+        - /usr/bin/python3.13
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:6006/healthz', timeout=3)"
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 5s
+
+volumes:
+  phoenix_data:

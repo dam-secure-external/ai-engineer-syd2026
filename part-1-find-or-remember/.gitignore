@@ -1,0 +1,5 @@
+node_modules
+.env
+# Your stripped files stay local. Some are GPL.
+review-targets/*
+!review-targets/example-1.ts

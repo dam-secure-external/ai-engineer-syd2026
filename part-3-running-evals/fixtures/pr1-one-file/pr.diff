@@ -1,0 +1,19 @@
+diff --git a/src/routes/orders.ts b/src/routes/orders.ts
+--- a/src/routes/orders.ts
++++ b/src/routes/orders.ts
+@@ -23,3 +23,15 @@ ordersRouter.get('/orders/:id', requireUser, async (req, res) => {
+   }
+   res.json(orders[0]);
+ });
++
++ordersRouter.get('/orders', requireUser, async (req, res) => {
++  const { user } = req as AuthedRequest;
++  const sortBy = String(req.query.sort ?? 'created_at');
++  const orders = await query<Order>(
++    `SELECT id, status, total_cents, created_at FROM orders
++     WHERE organisation_id = $1
++     ORDER BY ${sortBy} DESC LIMIT 50`,
++    [user.organisationId]
++  );
++  res.json(orders);
++});

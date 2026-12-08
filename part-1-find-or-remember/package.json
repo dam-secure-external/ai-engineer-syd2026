@@ -1,0 +1,23 @@
+{
+  "name": "aie-workshop-find-or-remember",
+  "private": true,
+  "type": "module",
+  "description": "AI Engineer Sydney 2026 workshop, exercise 1: does the model find the bug, or remember it?",
+  "scripts": {
+    "review": "node --env-file-if-exists=.env review.ts --prompt review",
+    "recognise": "node --env-file-if-exists=.env review.ts --prompt recognise"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "@ai-sdk/anthropic": "4.0.114",
+    "@ai-sdk/google": "4.0.130",
+    "@ai-sdk/openai": "4.0.129",
+    "ai": "7.0.188",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7"
+  }
+}

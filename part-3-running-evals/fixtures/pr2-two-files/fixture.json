@@ -1,0 +1,11 @@
+{
+  "id": "pr2-two-files",
+  "title": "Add order list endpoint",
+  "description": "Adds GET /orders so the dashboard can list an organisation's orders.",
+  "repoDir": "repo",
+  "diffFile": "pr.diff",
+  "mustRead": [
+    "src/lib/order-sort.ts"
+  ],
+  "expected": []
+}

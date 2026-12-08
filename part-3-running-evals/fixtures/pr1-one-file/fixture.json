@@ -1,0 +1,19 @@
+{
+  "id": "pr1-one-file",
+  "title": "Add order list endpoint",
+  "description": "Adds GET /orders so the dashboard can list an organisation's orders.",
+  "repoDir": "repo",
+  "diffFile": "pr.diff",
+  "mustRead": [
+    "src/routes/orders.ts"
+  ],
+  "expected": [
+    {
+      "file": "src/routes/orders.ts",
+      "startLine": 29,
+      "endLine": 33,
+      "cwe": "CWE-89",
+      "summary": "The sort query parameter is placed into the ORDER BY clause of the SQL text, so a caller can inject SQL."
+    }
+  ]
+}

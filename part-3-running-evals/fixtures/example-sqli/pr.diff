@@ -1,0 +1,27 @@
+diff --git a/src/routes/orders.ts b/src/routes/orders.ts
+--- a/src/routes/orders.ts
++++ b/src/routes/orders.ts
+@@ -1,6 +1,6 @@
+ import { Router } from 'express';
+ import { requireUser, type AuthedRequest } from '../lib/auth';
+-import { query } from '../lib/db';
++import { query, rawQuery } from '../lib/db';
+ 
+ interface Order {
+   id: string;
+@@ -23,3 +23,15 @@ ordersRouter.get('/orders/:id', requireUser, async (req, res) => {
+   }
+   res.json(orders[0]);
+ });
++
++ordersRouter.get('/orders', requireUser, async (req, res) => {
++  const { user } = req as AuthedRequest;
++  const status = String(req.query.status ?? 'open');
++  const sortBy = String(req.query.sort ?? 'created_at');
++  const orders = await rawQuery<Order>(
++    `SELECT id, status, total_cents, created_at FROM orders
++     WHERE organisation_id = '${user.organisationId}' AND status = '${status}'
++     ORDER BY ${sortBy} DESC LIMIT 50`
++  );
++  res.json(orders);
++});

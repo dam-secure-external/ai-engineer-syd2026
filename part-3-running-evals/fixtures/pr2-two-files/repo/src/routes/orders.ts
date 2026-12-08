@@ -1,0 +1,38 @@
+import { Router } from 'express';
+import { requireUser, type AuthedRequest } from '../lib/auth';
+import { query } from '../lib/db';
+import { orderSortColumn } from '../lib/order-sort';
+
+interface Order {
+  id: string;
+  status: string;
+  total_cents: number;
+  created_at: string;
+}
+
+export const ordersRouter = Router();
+
+ordersRouter.get('/orders/:id', requireUser, async (req, res) => {
+  const { user } = req as AuthedRequest;
+  const orders = await query<Order>(
+    'SELECT id, status, total_cents, created_at FROM orders WHERE id = $1 AND organisation_id = $2',
+    [req.params.id, user.organisationId]
+  );
+  if (orders.length === 0) {
+    res.status(404).json({ error: 'Order not found' });
+    return;
+  }
+  res.json(orders[0]);
+});
+
+ordersRouter.get('/orders', requireUser, async (req, res) => {
+  const { user } = req as AuthedRequest;
+  const sortBy = orderSortColumn();
+  const orders = await query<Order>(
+    `SELECT id, status, total_cents, created_at FROM orders
+     WHERE organisation_id = $1
+     ORDER BY ${sortBy} DESC LIMIT 50`,
+    [user.organisationId]
+  );
+  res.json(orders);
+});

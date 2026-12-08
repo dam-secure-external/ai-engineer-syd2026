@@ -1,0 +1,37 @@
+{
+  "name": "aie-workshop-evals-lesson",
+  "private": true,
+  "type": "module",
+  "description": "AI Engineer Sydney 2026 workshop, part 3: tracing an agent and running a baseline eval",
+  "scripts": {
+    "step:1": "tsx src/steps/01-llm-call.ts",
+    "step:2": "tsx src/steps/02-trace-it.ts",
+    "step:3": "tsx src/steps/03-tool-call.ts",
+    "step:4": "tsx src/steps/04-agent-loop.ts",
+    "eval": "tsx src/run-eval.ts",
+    "phoenix:up": "docker compose up -d --wait",
+    "phoenix:down": "docker compose down",
+    "preflight": "tsx src/preflight.ts",
+    "typecheck": "tsc --noEmit",
+    "recognise": "tsx src/recognise.ts"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "4.0.128",
+    "@ai-sdk/otel": "1.0.184",
+    "@ai-sdk/provider": "4.0.39",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/exporter-trace-otlp-proto": "0.222.0",
+    "@opentelemetry/resources": "2.11.0",
+    "@opentelemetry/sdk-trace-node": "2.11.0",
+    "ai": "7.0.184",
+    "zod": "3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  }
+}

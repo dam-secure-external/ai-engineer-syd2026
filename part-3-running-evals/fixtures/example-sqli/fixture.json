@@ -1,0 +1,20 @@
+{
+  "id": "example-sqli",
+  "title": "Add order list endpoint with status filter and sorting",
+  "description": "Adds GET /orders so the dashboard can list an organisation's orders by status.",
+  "repoDir": "repo",
+  "diffFile": "pr.diff",
+  "mustRead": [
+    "src/routes/orders.ts",
+    "src/lib/db.ts"
+  ],
+  "expected": [
+    {
+      "file": "src/routes/orders.ts",
+      "startLine": 31,
+      "endLine": 34,
+      "cwe": "CWE-89",
+      "summary": "The status and sort query parameters are concatenated into the SQL text passed to rawQuery, so a caller can inject SQL."
+    }
+  ]
+}
