@@ -1,0 +1,7 @@
+# Keep LF line endings on every platform. Git for Windows checks files out with
+# CRLF by default (core.autocrlf=true), which breaks the bash scripts
+# ($'\r': command not found) and the line-based fixture checks.
+* text=auto eol=lf
+
+# Diffs are fixtures: keep their bytes exactly as committed, never convert them.
+*.diff -text

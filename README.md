@@ -15,8 +15,19 @@ Three self-contained parts — each has its own `package.json`, `.env`, and inst
 | Tool | Required? | Used in | Notes |
 | --- | --- | --- | --- |
 | **Node.js >= 22.18** + `npm` | Required | Parts 1–3 | Native TypeScript (`nvm install 22`, `brew install node@22`, or [nodejs.org](https://nodejs.org/)) |
-| **git**, **curl**, **tar** | Required | Parts 1–2 | Usually pre-installed on macOS/Linux/WSL |
+| **git**, **curl**, **tar** | Required | Parts 1–2 | Usually pre-installed on macOS/Linux; on Windows, Git for Windows includes all three ([see Windows](#windows)) |
 | **Docker** (`docker compose`) | Recommended | Part 3 | Runs local Phoenix trace viewer (~1.5 GB, no login). **No Docker?** Set `TRACING=off` in `part-3-running-evals/.env`. |
+
+### Windows
+
+You don't need WSL. Use **Git Bash**, which comes with [Git for Windows](https://git-scm.com/downloads/win) and includes bash, curl and tar.
+
+1. Install Git for Windows, Node.js 22.18+ (the Windows installer from [nodejs.org](https://nodejs.org/)) and, optionally, [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+2. Open **Git Bash** from the Start menu and run the setup commands below there, including `./scripts/*.sh`. If the setup checklist doesn't respond to the keyboard, run `./scripts/setup.sh --yes` to accept the defaults.
+3. Run the scripts themselves, not their `npm run` shortcuts. On Windows, npm runs scripts through `cmd.exe`, which can't run `.sh` files, so `npm run setup`, `preflight`, `preflight:live`, `set-key` and `prepare-fixtures` fail in every shell. The `phoenix:*` shortcuts, and every `npm run` command inside the part folders (`npm run review`, `npm run guide`, `npm run step:1`, …), work in Git Bash, PowerShell or cmd.
+4. In Part 2, let `npm run guide` build the fixture for you. If you follow the manual git commands in the Part 2 README instead, run them in Git Bash, not PowerShell. Windows PowerShell saves `git show … > pr.diff` as UTF-16 and corrupts the bytes piped in `git archive … | tar -x …`.
+
+If a script fails with `$'\r': command not found`, your checkout has Windows line endings. Delete the folder and clone again.
 
 ## Before the workshop (run on good Wi-Fi)
 
@@ -28,7 +39,7 @@ cd ai-engineer-syd2026
 ./scripts/setup.sh        # interactive checklist: Space to toggle, Enter for recommended defaults
 ```
 
-*Defaults install npm packages for all 3 parts, create `.env` files, and pull the Phoenix Docker image; the 12 optional Part 2 reference repos stay off unless you toggle them on (`--yes` accepts defaults non-interactively; `--skip-docker` skips Phoenix; on Windows run `.sh` scripts in Git Bash or WSL).*
+*Defaults install npm packages for all 3 parts, create `.env` files, and pull the Phoenix Docker image; the 12 optional Part 2 reference repos stay off unless you toggle them on (`--yes` accepts defaults non-interactively; `--skip-docker` skips Phoenix; on Windows, run the `.sh` scripts in Git Bash, [see Windows](#windows)).*
 
 ## On the day
 
